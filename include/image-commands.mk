@@ -753,6 +753,14 @@ define Build/tplink-image-2022
 	@mv $@.new $@
 endef
 
+define Build/mercusys-image
+	$(TOPDIR)/scripts/mercusys-image.py \
+		--create $@.new \
+		--rootfs $@ \
+		--support "$(MERCUSYS_SUPPORT_STRING)"
+	@mv $@.new $@
+endef
+
 define Build/tplink-safeloader
 	-$(STAGING_DIR_HOST)/bin/tplink-safeloader \
 		-B $(TPLINK_BOARD_ID) \

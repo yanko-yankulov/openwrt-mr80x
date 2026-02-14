@@ -34,6 +34,12 @@ xiaomi,ax6000)
 	ucidef_set_led_netdev "wan-port-link-top-blue" "WAN-PORT-LINK-TOP-BLUE" "blue:wan" "wan" "link_1000 link_2500"
 	ucidef_set_led_netdev "wan-port-link-top-yellow" "WAN-PORT-LINK-TOP-YELLOW" "yellow:wan" "wan" "link_10 link_100"
 	;;
+mercusys,mr80x-v2)
+	ucidef_set_led_netdev "wan"  "WAN"  "green:wan"   "wan"
+	ucidef_set_led_netdev "lan1" "LAN1" "green:lan-1" "lan1"
+	ucidef_set_led_netdev "lan2" "LAN2" "green:lan-2"  "lan2"
+	ucidef_set_led_netdev "lan3" "LAN3" "green:lan-3"  "lan3"
+	;;
 esac
 
 board_config_flush

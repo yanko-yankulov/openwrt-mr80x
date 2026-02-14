@@ -1,0 +1,48 @@
+commit 70fffcdd1c505c2dfed23a6509ff92bcc74aee53
+Author: Yanko Yankulov <yanko.yankulov@gmail.com>
+Date:   Sat Feb 28 01:22:43 2026 +0200
+
+    Revert "MP: fix uniphy reset in phy to phy link scenario"
+    
+    This reverts commit 446db12b1fd3bca2e61e45cb01c4ad52cfddd95b.
+
+diff --git a/src/adpt/mp/adpt_mp_uniphy.c b/src/adpt/mp/adpt_mp_uniphy.c
+index 84b129a4..de51f1db 100755
+--- a/src/adpt/mp/adpt_mp_uniphy.c
++++ b/src/adpt/mp/adpt_mp_uniphy.c
+@@ -119,19 +119,10 @@ void
+ adpt_mp_gcc_uniphy_port_set(a_uint32_t dev_id, a_uint32_t port_id,
+ 	a_bool_t enable)
+ {
+-	a_bool_t force_port = A_FALSE;
+ 	enum unphy_rst_type rst_type;
+ 
+ 	if (port_id == SSDK_PHYSICAL_PORT2) {
+-		force_port = hsl_port_feature_get(dev_id, SSDK_PHYSICAL_PORT2, PHY_F_FORCE);
+-		/*
+-		 * for fixed-link: reset AHB only
+-		 * for phy-to-phy: do soft reset (SYS, RX, and TX)
+-		 */
+-		if (force_port)
+-			rst_type = UNIPHY1_AHB_RESET_E;
+-		else
+-			rst_type = UNIPHY1_SOFT_RESET_E;
++		rst_type = UNIPHY1_SOFT_RESET_E;
+ 	} else {
+ 		return;
+ 	}
+diff --git a/src/init/ssdk_clk.c b/src/init/ssdk_clk.c
+index 3077860d..f8e17da3 100644
+--- a/src/init/ssdk_clk.c
++++ b/src/init/ssdk_clk.c
+@@ -1305,8 +1305,8 @@ ssdk_mp_reset_init(void)
+ 		reset_control_put(rst);
+ 	}
+ 
+-	uniphy_rsts[UNIPHY1_AHB_RESET_E] = of_reset_control_get(rst_node, UNIPHY1_AHB_RESET_ID);
+-	uniphy_rsts[UNIPHY1_SOFT_RESET_E] = of_reset_control_get(rst_node, UNIPHY1_SOFT_RESET_ID);
++	i = UNIPHY1_SOFT_RESET_E;
++	uniphy_rsts[i] = of_reset_control_get(rst_node, UNIPHY1_SOFT_RESET_ID);
+ 
+ 	SSDK_INFO("MP reset successfully!\n");
+ #endif

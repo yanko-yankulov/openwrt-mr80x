@@ -165,6 +165,32 @@ linksys_mx_pre_upgrade() {
 	fi
 }
 
+mercusys_bootconfig_pre_upgrade() {
+	local cmdline is_r1 use_curr
+	local tp_idx
+	
+	cmdline="$(cat /proc/cmdline)"
+
+	echo "$cmdline" | grep -q "ubi.mtd=rootfs_1"
+	is_r1=$?
+
+	[ -n "$UPGRADE_OPT_USE_CURR_PART" ]
+	use_curr=$?
+
+	# XOR → decide target partition + env values
+	if [ "$is_r1" != "$use_curr" ]; then
+		CI_UBIPART="rootfs"
+		tp_idx=""
+	else
+		CI_UBIPART="rootfs_1"
+		tp_idx="1"
+	fi
+
+	fw_setenv tp_boot_idx "$tp_idx" || {
+		echo "failed to update U-Boot environment"
+		return 1
+	}
+}
 platform_check_image() {
 	return 0;
 }
@@ -212,6 +238,13 @@ platform_do_upgrade() {
 		remove_oem_ubi_volume ubi_rootfs
 		nand_do_upgrade "$1"
 		;;
+
+	mercusys,mr80x-v2)
+		mercusys_bootconfig_pre_upgrade
+		remove_oem_ubi_volume ubi_rootfs
+		nand_do_upgrade "$1"
+		;;
+
 	xiaomi,ax6000)
 		# Make sure that UART is enabled
 		fw_setenv boot_wait on

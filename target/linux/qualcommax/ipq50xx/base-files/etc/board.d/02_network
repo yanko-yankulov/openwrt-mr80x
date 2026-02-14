@@ -2,6 +2,34 @@
 
 . /lib/functions/uci-defaults.sh
 . /lib/functions/system.sh
+. /lib/upgrade/nand.sh
+
+get_tp_mac()
+{
+	local board="$1"
+	local PART_NAME="tp_data"
+	local mtdnum="$(find_mtd_index "$PART_NAME")"
+	if [ ! "$mtdnum" ]; then
+		echo "cannot find ubi mtd partition $PART_NAME"
+		return 1
+	fi
+	
+	local ubidev="$(nand_find_ubi "$PART_NAME")"
+	if [ ! "$ubidev" ]; then
+		ubiattach -m "$mtdnum" > /dev/null || return 1
+		sync
+		ubidev="$(nand_find_ubi "$PART_NAME")"
+	fi
+	
+	mkdir -p /tmp/tp_data > /dev/null || return 1
+	mount -t ubifs "$ubidev:$PART_NAME" -oro /tmp/tp_data > /dev/null || return 1
+	if [ -f /tmp/tp_data/default-mac ]; then
+		local mac=$(get_mac_binary /tmp/tp_data/default-mac 0)
+		echo "$mac"
+	fi
+	
+	umount /tmp/tp_data
+}
 
 ipq50xx_setup_interfaces()
 {
@@ -28,6 +56,16 @@ ipq50xx_setup_interfaces()
 	yuncore,ax830|\
 	yuncore,ax850)
 		ucidef_set_interfaces_lan_wan "lan" "wan"
+		;;
+	
+	mercusys,mr80x-v2)
+		local mac=$(get_tp_mac)
+		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
+		if [ -n "$mac" ]; then
+			ucidef_set_label_macaddr "$mac"
+			ucidef_set_interface_macaddr "lan" "$mac"
+			ucidef_set_interface_macaddr "wan" "$(macaddr_add "$mac" 1)"
+		fi
 		;;
 	esac
 }

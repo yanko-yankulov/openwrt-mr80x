@@ -1,0 +1,445 @@
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-qcn6122.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+
+/ {
+	model = "mercusys mr80x-v2";
+	compatible = "mercusys,mr80x-v2", "qcom,ipq5018";
+	
+	aliases {
+		led-boot = &led_sys_orange;
+		led-failsafe = &led_sys_orange;
+		led-running = &led_sys_green;
+		led-upgrade = &led_sys_green;
+	};
+	
+	leds {
+		compatible = "gpio-leds";
+		
+		led_wan: wan {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_WAN;
+			gpios = <&tlmm 10 GPIO_ACTIVE_HIGH>;
+			
+		};
+		
+		led_lan1: lan1 {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_LAN;
+			function-enumerator = <1>;
+			gpios = <&tlmm 33 GPIO_ACTIVE_HIGH>;
+		};
+		
+		led_lan2: lan2 {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_LAN;
+			function-enumerator = <2>;
+			gpios = <&tlmm 11 GPIO_ACTIVE_HIGH>;
+		};
+		
+		led_lan3: lan3 {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_LAN;
+			function-enumerator = <3>;
+			gpios = <&tlmm 32 GPIO_ACTIVE_HIGH>;
+		};
+		
+		led_sys_green: status-green {
+			color = <LED_COLOR_ID_GREEN>;
+			function = "sys_green";
+			gpios = <&tlmm 13 GPIO_ACTIVE_HIGH>;
+		};
+		
+		led_sys_orange: status-orange {
+			color = <LED_COLOR_ID_ORANGE>;
+			function = LED_FUNCTION_STATUS;
+			gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+		};
+	};
+	
+	keys {
+		compatible = "gpio-keys";
+		pinctrl-0 = <&button_pins>;
+		pinctrl-names = "default";
+
+		button-reset {
+			label = "reset";
+			gpios = <&tlmm 0xe GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+		};
+	};
+
+
+	
+	mdio_a: mdio {
+		compatible = "virtual,mdio-gpio";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		gpios = <&tlmm 36 GPIO_ACTIVE_HIGH>,
+				<&tlmm 37 GPIO_ACTIVE_HIGH>;
+		switch {
+			compatible = "realtek,rtl8365mb";
+			reg = <29>;
+			dsa,member = <1 0>;
+			reset-gpio = <&tlmm 26 GPIO_ACTIVE_LOW>;
+			
+			mdio {
+				compatible = "realtek,smi-mdio";
+				#address-cells = <1>;
+				#size-cells = <0>;
+	
+				ethphy0: ethernet-phy@0 {
+					reg = <0>;
+				};
+	
+				ethphy1: ethernet-phy@1 {
+					reg = <1>;
+				};
+	
+				ethphy2: ethernet-phy@2 {
+					reg = <2>;
+				};
+	
+				ethphy3: ethernet-phy@3 {
+					reg = <3>;
+				};
+			};
+	
+			
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+				
+				port@0 {
+					reg = <0>;
+					label = "wan";
+					phy-handle = <&ethphy0>;
+				};
+	
+				port@1 {
+					reg = <1>;
+					label = "lan1";
+					phy-handle = <&ethphy1>;
+				};
+	
+				port@2 {
+					reg = <2>;
+					label = "lan2";
+					phy-handle = <&ethphy2>;
+				};
+	
+				port@3 {
+					reg = <3>;
+					label = "lan3";
+					phy-handle = <&ethphy3>;
+				};
+	
+				port@6 {
+					reg = <6>;
+					label = "cpu";
+					ethernet = <&dp2>;
+					phy-mode = "2500base-x";
+					
+					fixed-link {
+						speed = <1000>;
+						full-duplex;
+//						pause;
+					};
+				};
+			};
+		};
+	};
+	
+	chosen {
+		bootargs-append = " root=/dev/ubiblock0_1 swiotlb=1 coherent_pool=2M";
+		stdout-path = "serial0:115200n8";
+	};
+};
+
+
+&switch {
+	status = "okay";
+
+	switch_mac_mode = <MAC_MODE_SGMII_PLUS>;
+	dsa,member = <0 0>;
+
+	
+
+	qcom,port_phyinfo {
+		// MAC0 -> GE Phy -> QCA8337 Phy4
+		port@1 {
+			port_id = <1>;
+//			mdiobus = <&mdio0>;
+			phy_address = <7>;
+		};
+
+		// MAC1 ---SGMII---> QCA8337 SerDes
+		port@2 {
+			port_id = <2>;
+			mdiobus = <&mdio0>;
+			phy_address = <3>;
+			forced-speed = <2500>;
+			forced-duplex = <1>;
+			media-type = "sgmii";
+		};
+	};
+};
+
+
+&dp2 {
+	status = "okay";
+	phy-mode = "2500base-x";
+	qcom,uniphy-mode = "sgmii";
+	qcom,sgmii-speed = <2500>;
+	
+	fixed-link {
+		speed = <1000>;
+		full-duplex;
+	};
+};
+
+&mdio0 {
+	status = "okay";
+};
+
+/*
+&mdio1 {
+	status = "okay";
+	
+	pinctrl-0 = <&mdio1_pins>;
+	pinctrl-names = "default";
+	reset-gpios = <&tlmm 39 GPIO_ACTIVE_LOW>;
+	
+	switch {
+			compatible = "realtek,rtl8365mb";
+			reg = <29>;
+			dsa,member = <1 0>;
+			reset-gpio = <&tlmm 26 GPIO_ACTIVE_LOW>;
+			
+			mdio {
+				compatible = "realtek,smi-mdio";
+				#address-cells = <1>;
+				#size-cells = <0>;
+	
+				ethphy0: ethernet-phy@0 {
+					reg = <0>;
+				};
+	
+				ethphy1: ethernet-phy@1 {
+					reg = <1>;
+				};
+	
+				ethphy2: ethernet-phy@2 {
+					reg = <2>;
+				};
+	
+				ethphy3: ethernet-phy@3 {
+					reg = <3>;
+				};
+			};
+	
+			
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+				
+				port@0 {
+					reg = <0>;
+					label = "wan";
+					phy-handle = <&ethphy0>;
+				};
+	
+				port@1 {
+					reg = <1>;
+					label = "lan1";
+					phy-handle = <&ethphy1>;
+				};
+	
+				port@2 {
+					reg = <2>;
+					label = "lan2";
+					phy-handle = <&ethphy2>;
+				};
+	
+				port@3 {
+					reg = <3>;
+					label = "lan3";
+					phy-handle = <&ethphy3>;
+				};
+	
+				port@6 {
+					reg = <6>;
+					label = "cpu";
+					ethernet = <&dp2>;
+					phy-mode = "2500base-x";
+					
+					fixed-link {
+						speed = <1000>;
+						full-duplex;
+//						pause;
+					};
+				};
+			};
+		};
+};
+*/
+
+&sleep_clk {
+	clock-frequency = <32000>;
+};
+
+&xo_board_clk {
+	clock-div = <4>;
+	clock-mult = <1>;
+};
+
+&crypto {
+	status = "okay";
+};
+
+&cryptobam {
+	status = "okay";
+};
+
+&prng {
+	status = "okay";
+};
+
+&qfprom {
+	status = "okay";
+};
+
+&qpic_bam {
+	status = "okay";
+};
+
+
+
+&qpic_nand {
+	pinctrl-0 = <&qpic_pins>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	nand@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		nand-ecc-engine = <&qpic_nand>;
+		nand-bus-width = <8>;
+		nand-ecc-strength = <4>;
+		nand-ecc-step-size = <512>;
+		
+		partitions {
+			compatible = "qcom,smem-part";
+		};
+	};
+};
+
+
+&tlmm {
+	qpic_pins: qpic-state {
+		clock-pins {
+			pins = "gpio9";
+			function = "qspi_clk";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		cs-pins {
+			pins = "gpio8";
+			function = "qspi_cs";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		data-pins {
+			pins = "gpio4", "gpio5", "gpio6", "gpio7";
+			function = "qspi_data";
+			drive-strength = <8>;
+			bias-disable;
+		};
+	};
+	
+	mdio1_pins: mdio-state {
+		mdc-pins {
+			pins = "gpio36";
+			function = "gpio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		mdio-pins {
+			pins = "gpio37";
+			function = "gpio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+	
+	button_pins: button-pins {
+		pins = "gpio14";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+	
+	switch_pins: switch-pins {
+		pins = "gpio26";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+	
+	leds_pins: leds-pins {
+		pins = "gpio10", "gpio11", "gpio12", "gpio13", "gpio32", "gpio33";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+};
+
+
+
+&q6v5_wcss {
+	/* The QCN6102 radio should map to UPD ID 2. Without       */
+	/* bootargs, the firmware will expect it to be on UPD ID 3 */
+//	firmware = "IPQ5018/q6_fw.mdt"
+//	boot-args = <
+//			/*       type:	*/	0x1	/* PCIE0	*/
+//			/*     length:	*/	4
+//			/*     UPD ID:	*/	2
+//			/* reset GPIO:	*/	15
+//			/*   reserved:	*/	0 0>;
+	boot-args =  <0x01 0x04 0x03 0x0f 0x00 0x00 0x02 0x04 0x02 0x1b 0x00 0x00>;
+
+};
+
+&wifi {
+	status = "okay";
+
+	qcom,rproc = <&q6_wcss_pd1>;
+	qcom,calibration-variant = "Mercusys-mr80x-v2";
+	qcom,ath11k-fw-memory-mode = <1>;
+	qcom,bdf-addr = <0x4c400000>;
+};
+
+&wifi1 {
+	status = "okay";
+
+	qcom,rproc = <&q6_wcss_pd2>;
+	qcom,userpd-subsys-name = "q6v5_wcss_userpd2";
+	qcom,calibration-variant = "Mercusys-mr80x-v2";
+	qcom,ath11k-fw-memory-mode = <1>;
+	qcom,bdf-addr = <0x4d100000>;
+	qcom,m3-dump-addr = <0x4df00000>;
+};
+
+&blsp1_uart1 {
+	status = "okay";
+};
