@@ -1,0 +1,102 @@
+commit 48aa48838c6411783ba3fbc5d1406a9d95f80b3f
+Author: Yanko Yankulov <yanko.yankulov@gmail.com>
+Date:   Sat Feb 28 22:13:25 2026 +0200
+
+    ath11k:: add debugfs to print replenish stats
+
+diff --git a/drivers/net/wireless/ath/ath11k/debugfs.c b/drivers/net/wireless/ath/ath11k/debugfs.c
+index 977f945b6e66..2933cf6f16ab 100644
+--- a/drivers/net/wireless/ath/ath11k/debugfs.c
++++ b/drivers/net/wireless/ath/ath11k/debugfs.c
+@@ -732,6 +732,50 @@ static const struct file_operations fops_soc_dp_stats = {
+ 	.llseek = default_llseek,
+ };
+ 
++static void ath11k_debugfs_dump_ring_replenish(struct seq_file *seq, u32 pdev_id, const char *name, struct dp_rxdma_ring *rx_ring)
++{
++	int i;
++	seq_printf(seq, "%u %s: %d:", pdev_id, name, rx_ring->bufs_max);
++	for(i = 0; i < ARRAY_SIZE(rx_ring->replenish_stats); i++)
++		seq_printf(seq, "%llu ", rx_ring->replenish_stats[i]);
++	seq_printf(seq, "\n");
++}
++
++static int ath11k_debugfs_dump_replenish(struct seq_file *seq, void *private)
++{
++	struct ath11k_base *ab = seq->private;
++	
++	int i;
++
++	for (i = 0; i < ab->num_radios; i++) {
++		int rxdma_mon_id;
++		struct dp_rxdma_ring *rx_ring;
++		struct ath11k_pdev_dp *dp = &ab->pdevs[i].ar->dp;
++		
++		ath11k_debugfs_dump_ring_replenish(seq, i, "rx_refill_buf_ring", &dp->rx_refill_buf_ring);
++		ath11k_debugfs_dump_ring_replenish(seq, i, "rxdma_mon_buf_ring", &dp->rxdma_mon_buf_ring);
++		
++		for (rxdma_mon_id = 0; rxdma_mon_id < ab->hw_params.num_rxdma_per_pdev; rxdma_mon_id++) {
++			rx_ring = &dp->rx_mon_status_refill_ring[rxdma_mon_id ];
++			ath11k_debugfs_dump_ring_replenish(seq, i, "rx_mon_status_refill_ring", rx_ring);
++		}
++	}
++	return 0;
++}
++
++static int ath11k_debugfs_dump_replenish_open(struct inode *inode, struct file *file)
++{
++    return single_open(file, ath11k_debugfs_dump_replenish, inode->i_private);
++}
++
++static const struct file_operations fops_replenish_stats = {
++	.open = ath11k_debugfs_dump_replenish_open,
++	.read = seq_read,
++	.llseek  = seq_lseek,
++	.release = single_release,
++	.owner = THIS_MODULE,
++};
++
+ static ssize_t ath11k_write_fw_dbglog(struct file *file,
+ 				      const char __user *user_buf,
+ 				      size_t count, loff_t *ppos)
+@@ -867,6 +911,9 @@ int ath11k_debugfs_pdev_create(struct ath11k_base *ab)
+ 		debugfs_create_file("sram", 0400, ab->debugfs_soc, ab,
+ 				    &fops_sram_dump);
+ 
++	debugfs_create_file("replenish_stats", 0400, ab->debugfs_soc, ab,
++			    &fops_replenish_stats);
++
+ 	return 0;
+ }
+ 
+diff --git a/drivers/net/wireless/ath/ath11k/dp.h b/drivers/net/wireless/ath/ath11k/dp.h
+index 7a55afd33be8..969e2579e55b 100644
+--- a/drivers/net/wireless/ath/ath11k/dp.h
++++ b/drivers/net/wireless/ath/ath11k/dp.h
+@@ -76,6 +76,8 @@ struct dp_rxdma_ring {
+ 	/* Protects bufs_idr */
+ 	spinlock_t idr_lock;
+ 	int bufs_max;
++	
++	u64 replenish_stats[16];
+ };
+ 
+ #define ATH11K_TX_COMPL_NEXT(x)	(((x) + 1) % DP_TX_COMP_RING_SIZE)
+diff --git a/drivers/net/wireless/ath/ath11k/dp_rx.c b/drivers/net/wireless/ath/ath11k/dp_rx.c
+index b9e976ddcbbf..ba3a9eb5e549 100644
+--- a/drivers/net/wireless/ath/ath11k/dp_rx.c
++++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
+@@ -364,6 +364,13 @@ int ath11k_dp_rxbufs_replenish(struct ath11k_base *ab, int mac_id,
+ 	ath11k_hal_srng_access_begin(ab, srng);
+ 
+ 	num_free = ath11k_hal_srng_src_num_free(ab, srng, true);
++	if (num_free)
++	{
++		int bucket = num_free / 32;
++		if (bucket >= ARRAY_SIZE(rx_ring->replenish_stats))
++			bucket = ARRAY_SIZE(rx_ring->replenish_stats) - 1;
++		rx_ring->replenish_stats[bucket]++;
++	}
+ 	if (!req_entries && (num_free > (rx_ring->bufs_max * 3) / 4))
+ 		req_entries = num_free;
+ 
